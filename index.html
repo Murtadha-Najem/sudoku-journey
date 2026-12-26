@@ -331,6 +331,12 @@ footer{border-top:1px solid var(--line);padding-block:26px;color:var(--mute);fon
 .keys{font-size:13.5px;color:var(--mute)}
 @media(max-width:900px){.play{grid-template-columns:minmax(0,1fr)}.pside{order:2}.keys{display:none}}
 @media(max-width:420px){.ppad,.ptools{gap:4px}.ptool{font-size:11.5px;min-height:54px}.pkey{min-height:48px}}
+.racepick{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:16px}
+.racepick .btn{min-width:180px}
+.racepick p{margin:0;color:var(--mute);flex:1 1 240px}
+.drillhud .tm{display:flex;align-items:center;gap:12px}
+.bdcol .fb{margin-top:12px}
+.racerow{margin-top:12px}
 
 </style>
 </head>
@@ -1743,12 +1749,15 @@ const I = {
 const lessonLevel = {}; LEVELS.forEach(L => L.lessons.forEach(id => lessonLevel[id] = L.n));
 const ALL_LESSONS = LEVELS.flatMap(L => L.lessons);
 const unlocked = n => n === 1 || (P.tests[n - 1] && P.tests[n - 1].pass);
-const exOf = tech => (EX[tech] || []).map(e => ({ ...e, tech }));
+// Lessons on singles hide the candidates, so a board counts only if its answer follows from the digits on screen.
+const PLAIN = new Set(['fullHouse', 'hiddenBox', 'hiddenLine', 'nakedSingle']), exCache = {};
+const plain = s => ({ v: s.v, c: S.basicCands(s.v) });
+const exOf = tech => exCache[tech] || (exCache[tech] = (EX[tech] || []).map(e => ({ ...e, tech })).filter(e => !PLAIN.has(tech) || S.TECH[tech].fn(load(e).s).length));
 // example 0 is the lesson demo; the rest are split so practice boards never reappear in tests
 const half = a => Math.max(1, Math.ceil((a.length - 1) / 2));
 const practiceOf = t => { const a = exOf(t); return a.length > 1 ? a.slice(1, 1 + half(a)) : a; };
 const testOf = t => { const a = exOf(t); const r = a.slice(1 + half(a)); return r.length ? r : a.slice(1).length ? a.slice(1) : a; };
-const load = ex => ({ s: S.decode(ex.st), giv: ex.p });
+const load = ex => { const s = S.decode(ex.st); return { s: PLAIN.has(ex.tech) ? plain(s) : s, giv: ex.p }; };
 const solCache = {};
 const solOf = p => solCache[p] || (solCache[p] = S.solution(p));
 const stepsOf = (techs, s) => techs.flatMap(t => S.TECH[t].fn(S.clone(s)));
@@ -2028,7 +2037,7 @@ function viewMap() {
   const hero = h('section', 'hero');
   hero.innerHTML = `<div class="wrap"><div><h1>رحلة السودوكو</h1>
   <p class="lead">منهج كامل من أول وحيد مخفي إلى سلاسل الإجبار. كل طريقة بمثال حقيقي تشوفه خطوة خطوة، وتمارين تحلها بإيدك ويتحقق منها المحرك، واختبار بنهاية كل مستوى.</p>
-  <div class="stat"><div>${doneN}<small>من ${ALL_LESSONS.length} درس</small></div><div>${passN}<small>من 8 اختبارات</small></div><div>${P.best.drill ? fmt(P.best.drill) : '–'}<small>أحسن وقت بالسباق</small></div></div>
+  <div class="stat"><div>${doneN}<small>من ${ALL_LESSONS.length} درس</small></div><div>${passN}<small>من 8 اختبارات</small></div><div>${P.best.race || P.best.drill ? fmt(P.best.race || P.best.drill) : '–'}<small>أحسن وقت بالسباق</small></div></div>
   <div class="pbar"><i style="width:${(doneN / ALL_LESSONS.length * 100).toFixed(1)}%"></i></div>
   <div class="row"><a class="btn inv" href="#l-${nextLesson()}">${I.play} ${doneN ? 'كمّل من وين وقفت' : 'ابدأ الرحلة'}</a><a class="btn ghost-inv" href="#play">${I.grid} الملعب</a></div></div>
   <div class="hero-board" id="hb"></div></div>`;
@@ -2071,7 +2080,7 @@ function viewLesson(id) {
   <div class="why"><h3>ليش تشتغل؟</h3><p>${Ls.why}</p></div><h3>${I.target} وين تدور عليها</h3><p>${Ls.look}</p>`;
   if (hasDemo) { const demo = h('div', 'demo'); body.append(demo, text); buildDemo(demo, id); } else body.append(text);
   main.appendChild(body);
-  if (Ls.mode === 'drill') { const sec = h('section', 'practice'); const w = h('div', 'wrap'); sec.appendChild(w); w.innerHTML = '<h2>سباق الوحيدات</h2><p>عشر لوحات بدون احتمالات. بكل وحدة لگّي أي رقم مُجبَر (خانة أخيرة، وحيد مخفي، أو وحيد ظاهر) واكتبه. الغلط يضيف 5 ثواني.</p>'; main.appendChild(sec); Drill(w, () => { P.done[id] = 1; save(); }); }
+  if (Ls.mode === 'drill') { const sec = h('section', 'practice'); const w = h('div', 'wrap'); sec.appendChild(w); w.innerHTML = '<h2>سباق الوحيدات</h2><p>عشر لوحات بدون احتمالات. بكل وحدة لگّي أي رقم مُجبَر (خانة أخيرة، وحيد مخفي، أو وحيد ظاهر) واكتبه. الغلط يضيف 5 ثواني. سباق الأساس يكفي حتى تخلص الدرس.</p>'; main.appendChild(sec); Drill(w, () => { P.done[id] = 1; save(); }); }
   if (pool) {
     const sec = h('section', 'practice'); const w = h('div', 'wrap'); sec.appendChild(w);
     w.innerHTML = `<h2>جرّب بنفسك</h2><p>${Ls.mode === 'place' ? 'لگّي الخانة اللي تنحل بهذي الطريقة واكتب رقمها.' : 'لگّي النمط واشطب كل الاحتمالات اللي ينحذفن بيه، بعدين اضغط تحقق.'} ثلاث لوحات من ألغاز حقيقية.</p>`;
@@ -2206,44 +2215,126 @@ function viewTest(n) {
 }
 
 // ---------- drill ----------
+// Two races. The basic one is built fresh from level 1 puzzles and climbs gently; the hard one uses the mixed boards, easiest first.
+// Every board is judged by what the screen shows (no erased candidates), so its answer can always be seen.
+const SINGLES = ['fullHouse', 'hiddenBox', 'hiddenLine', 'nakedSingle'];
+const singlesOf = s => SINGLES.flatMap(t => S.TECH[t].fn(S.clone(s)));
+const cellsIn = l => new Set(l.map(x => x.place[0][0])).size;
+const RACES = {
+  easy: { key: 'race', name: 'سباق الأساس', about: 'يبدي سهل ويصعد شوي شوي. كل لوحة بيها كم جواب.' },
+  hard: { key: 'hard', name: 'السباق الصعب', about: 'وحيدات أقل وأخفى، وبآخر اللوحات جواب واحد بس.' },
+};
+function easyBoard(r, used) {
+  const [lo, hi] = r < 3 ? [26, 36] : r < 7 ? [36, 45] : [40, 50];
+  let best = null;
+  for (let n = 0; n < 250; n++) {
+    const p = pick(PUZ[1]); if (used.has(p)) continue;
+    const s = S.fromString(p), want = lo + ((Math.random() * (hi - lo + 1)) | 0); let left = s.v.filter(v => !v).length, l = singlesOf(s);
+    while (left > want && l.length) { S.place(s, ...pick(l).place[0]); left--; l = singlesOf(s); }
+    const box = cellsIn(l.filter(x => x.t === 'hiddenBox')), full = l.some(x => x.t === 'fullHouse');
+    if (box && (!best || box > best.box)) best = { p, s, box };
+    if (r < 3 ? full && box >= 3 : r < 7 ? box >= 3 : box >= 1 && box <= 3 && cellsIn(l) >= 4) { best = { p, s }; break; }
+  }
+  used.add(best.p); return { s: best.s, giv: best.p };
+}
+let hardPool = null;
+function hardBoards() {
+  if (!hardPool) hardPool = DRILL.map(x => { const s = { v: S.decode(x.st).v }; s.c = S.basicCands(s.v); return { s, giv: x.p, n: cellsIn(singlesOf(s)) }; }).filter(x => x.n);
+  return hardPool;
+}
 function Drill(host, onFinish) {
   const area = h('div'); host.appendChild(area);
-  const start = h('button', 'btn main', I.bolt + ' ابدأ السباق'); area.appendChild(start);
-  start.onclick = () => {
+  const menu = () => {
     area.innerHTML = '';
-    const rounds = shuffle(DRILL).slice(0, 10); let r = 0, pen = 0, sel = null, t0 = performance.now(), tick;
-    const hud = h('div', 'drillhud'); const g = h('div', 'ex'); const bc = h('div', 'bdcol'), side = h('div', 'side'); g.append(bc, side); area.append(hud, g);
-    let cur;
-    const board = new Board(bc, { onCell: i => { sel = i; draw(); } });
+    for (const id of ['easy', 'hard']) {
+      const R = RACES[id], best = P.best[R.key], box = h('div', 'racepick');
+      const b = h('button', 'btn' + (id === 'easy' ? ' main' : ''), I.bolt + ' ' + R.name); b.onclick = () => race(id);
+      box.append(b, h('p', null, R.about + (best ? ' أحسن وقت إلك: ' + fmt(best) + '.' : ''))); area.appendChild(box);
+    }
+  };
+  function race(id) {
+    area.innerHTML = '';
+    const R = RACES[id], used = new Set(); let list = [];
+    if (id === 'hard') list = shuffle(hardBoards()).slice(0, 10).sort((a, b) => b.n - a.n);
+    const spare = i => { const n = list[i].n, have = new Set(list); return shuffle(hardBoards().filter(x => !have.has(x))).sort((a, b) => Math.abs(a.n - n) - Math.abs(b.n - n))[0]; };
+    let r = 0, pen = 0, sel = null, hints = 0, skips = 0, wrong = 0, hint = 0, hv = null, cur, ok, steps, over = false;
+    let ran = 0, from = performance.now(), paused = false; // the clock counts only while the race is on screen and not paused
+    const time = () => (ran + (paused ? 0 : performance.now() - from)) / 1000 + pen;
+    const hud = h('div', 'drillhud'), g = h('div', 'ex'), bc = h('div', 'bdcol'), side = h('div', 'side'); g.append(bc, side); area.append(hud, g);
+    hud.innerHTML = '<span class="n"></span><span class="tm"><span class="timer"></span><button class="btn sm pz" type="button"></button></span>';
+    const bPause = $('.pz', hud);
+    const board = new Board(bc, { onCell: i => { if (paused) return; sel = i; if (hint < 2) say('', ''); draw(); } });
+    const ov = h('div', 'pov'); ov.hidden = true; board.grid.appendChild(ov);
     const pad = h('div', 'pad'); bc.appendChild(pad);
-    for (let d = 1; d <= 9; d++) { const b = h('button', null, d); b.onclick = () => answer(d); pad.appendChild(b); }
-    side.innerHTML = '<p class="q">اضغط خانة بيها رقم مُجبَر، وبعدين الرقم.</p><p style="color:var(--mute)">ابدأ بالرقم الأكثر تكراراً وامسح المربعات. لوحة الكيبورد تشتغل: الأرقام والأسهم.</p>';
-    const fb = h('div', 'fb'); side.appendChild(fb);
-    const load1 = () => { const st = rounds[r]; cur = { s: S.decode(st.st), giv: st.p }; cur.ok = new Set(['fullHouse', 'hiddenBox', 'hiddenLine', 'nakedSingle'].flatMap(t => S.TECH[t].fn(S.clone(cur.s))).flatMap(x => x.place.map(([i, d]) => i * 10 + d))); sel = null; draw(); };
-    const draw = () => board.set({ v: cur.s.v, c: cur.s.c, giv: cur.giv, showC: false, sel, hl: {} });
-    const upd = () => { hud.innerHTML = `<span>لوحة ${r + 1} من 10</span><span class="timer">${fmt((performance.now() - t0) / 1000 + pen)}</span>`; };
-    tick = setInterval(upd, 250);
-    const answer = d => {
-      if (sel == null || cur.s.v[sel]) { fb.className = 'fb info'; fb.textContent = 'اختار خانة فاضية أول.'; return; }
-      if (cur.ok.has(sel * 10 + d)) { fb.className = 'fb ok'; fb.textContent = CN(sel) + ' = ' + d + '. صح.'; r++; if (r === 10) return end(); load1(); }
-      else { pen += 5; fb.className = 'fb no'; fb.textContent = 'مو مُجبَر هنا. +5 ثواني.'; bc.classList.remove('shake'); void bc.offsetWidth; bc.classList.add('shake'); }
+    for (let d = 1; d <= 9; d++) { const b = h('button', null, d); b.type = 'button'; b.onclick = () => answer(d); pad.appendChild(b); }
+    const fb = h('div', 'fb'), row = h('div', 'row racerow'); bc.append(fb, row);
+    const bHint = h('button', 'btn sm'), bSkip = h('button', 'btn sm', 'غير اللوحة (+10 ث)'); bHint.type = bSkip.type = 'button'; row.append(bHint, bSkip);
+    side.innerHTML = '<p class="q">اضغط خانة بيها رقم مُجبَر، وبعدين الرقم.</p><p style="color:var(--mute)"><b>١.</b> ابدي بالرقم الأكثر تكرار وامسح بيه المربعات.<br><b>٢.</b> ما طلع شي؟ باوع على أكثر صف أو عمود مليان، وشوف شنو ناقصه.<br><b>٣.</b> الخانة تقبل رقمين؟ اتركها وروح لغيرها.</p>' + (FINE ? '<p style="color:var(--mute)">لوحة الكيبورد تشتغل: الأرقام والأسهم.</p>' : '');
+    const say = (cls, t) => { fb.className = 'fb' + (cls ? ' ' + cls : ''); fb.innerHTML = t; };
+    const draw = () => board.set({ v: cur.s.v, c: cur.s.c, giv: cur.giv, showC: false, sel: hv && hint > 1 ? null : sel, hl: hv ? hv.hl : {}, fx: hv ? hv.fx : [], tray: hv ? hv.tray : null });
+    const upd = () => { $('.n', hud).textContent = `لوحة ${r + 1} من 10`; $('.timer', hud).textContent = fmt(time()); };
+    const load1 = () => {
+      cur = id === 'easy' ? easyBoard(r, used) : list[r];
+      steps = singlesOf(cur.s); ok = new Set(steps.map(x => x.place[0][0] * 10 + x.place[0][1]));
+      sel = null; hint = 0; hv = null; bHint.disabled = false; bHint.innerHTML = I.bulb + ' تلميح (+5 ث)'; draw();
+    };
+    const setPause = p => {
+      if (over || p === paused) return;
+      if (p) ran += performance.now() - from; else from = performance.now();
+      paused = p; ov.hidden = !p; board.root.classList.toggle('paused', p); bSkip.disabled = p; bHint.disabled = p || hint > 1; bPause.setAttribute('aria-label', p ? 'كمّل' : 'إيقاف');
+      bPause.innerHTML = p ? I.play + ' كمّل' : '<svg class="ico" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg> إيقاف';
+      ov.innerHTML = p ? `<div class="povc"><b>متوقف</b><span>${fmt(time())}</span><button class="btn main" type="button">${I.play} كمّل</button></div>` : '';
+      if (p) $('button', ov).onclick = e => { e.stopPropagation(); setPause(false); };
       upd();
     };
-    const key = e => { if (!document.body.contains(area)) { removeEventListener('keydown', key); return; } if (e.key >= '1' && e.key <= '9') answer(+e.key); const mv = { ArrowUp: -9, ArrowDown: 9, ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (mv) { e.preventDefault(); sel = Math.min(80, Math.max(0, (sel ?? 40) + mv)); draw(); } };
-    addEventListener('keydown', key);
+    // why a wrong answer is wrong, so the five seconds teach something
+    const why = (i, d) => {
+      const j = S.PEERS[i].find(j => cur.s.v[j] === d);
+      if (j != null) return `الرقم ${d} موجود أصلاً ب${S.R(j) === S.R(i) ? 'نفس الصف' : S.C(j) === S.C(i) ? 'نفس العمود' : 'نفس المربع'} (${CN(j)}).`;
+      return `${CN(i)} بعدها تقبل ${S.ds(cur.s.c[i]).join(' أو ')}، والـ${d} إله أماكن ثانية بصفها وعمودها ومربعها. اتركها هسه.`;
+    };
+    const answer = d => {
+      if (paused || over) return;
+      if (sel == null || cur.s.v[sel]) return say('info', 'اختار خانة فاضية أول.');
+      if (ok.has(sel * 10 + d)) { say('ok', CN(sel) + ' = ' + d + '. صح.'); r++; if (r === 10) return end(); load1(); }
+      else { pen += 5; wrong++; say('no', why(sel, d) + ' +5 ثواني.'); bc.classList.remove('shake'); void bc.offsetWidth; bc.classList.add('shake'); }
+      upd();
+    };
+    bHint.onclick = () => {
+      if (paused || over || hint > 1) return;
+      const st = steps[0], naked = st.t === 'nakedSingle', i = st.place[0][0]; hint++; hints++;
+      if (hint === 1) {
+        // the fullest unit shows a naked single best
+        const u = naked ? S.CU[i].slice().sort((a, b) => S.UNITS[a].filter(x => !cur.s.v[x]).length - S.UNITS[b].filter(x => !cur.s.v[x]).length)[0] : st.info.u;
+        pen += 5; hv = { hl: { units: [u], cells: [], cand: [], elim: [], place: [] }, fx: [], tray: null };
+        say('info', `باوع على <b>${UNAME(u)}</b>. ` + (st.t === 'fullHouse' ? 'بيه خانة فاضية وحدة.' : naked ? 'بيه خانة ما يصير بيها غير رقم واحد. شوف شنو ناقصه، وشيل اللي موجود بعمود الخانة وصفها ومربعها.' : 'أكو رقم ناقصه، وإله مكان واحد بس بيه.'));
+        bHint.innerHTML = I.eye + ' الجواب (+10 ث)';
+      } else {
+        const fr = sceneOf(st, cur.s), f = fr[fr.length - 1]; pen += 10; hv = f; sel = i; bHint.disabled = true;
+        say('info', fr.slice(1).map(x => x.cap).join('. ') + `. اكتب ${st.place[0][1]} حتى تكمل.`);
+      }
+      draw(); upd();
+    };
+    bSkip.onclick = () => { if (paused || over) return; pen += 10; skips++; if (id === 'hard') list[r] = spare(r); load1(); say('info', 'لوحة جديدة.'); upd(); };
+    bPause.onclick = () => setPause(!paused);
+    const key = e => { if (paused || over) return; if (e.key >= '1' && e.key <= '9') answer(+e.key); const mv = { ArrowUp: -9, ArrowDown: 9, ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (mv) { e.preventDefault(); sel = Math.min(80, Math.max(0, (sel ?? 40) + mv)); draw(); } };
+    const away = () => { if (document.hidden) setPause(true); };
+    const off = () => { over = true; clearInterval(tick); removeEventListener('keydown', key); document.removeEventListener('visibilitychange', away); };
+    const tick = setInterval(() => { if (!document.body.contains(area)) return off(); if (!paused) upd(); }, 250);
+    addEventListener('keydown', key); document.addEventListener('visibilitychange', away);
     const end = () => {
-      clearInterval(tick); removeEventListener('keydown', key);
-      const t = (performance.now() - t0) / 1000 + pen; const best = P.best.drill; if (!best || t < best) P.best.drill = t; save();
-      area.innerHTML = `<div class="score"><div class="big">${fmt(t)}</div><p style="margin-top:10px;font-size:18px">${!best || t < best ? 'رقم قياسي جديد.' : 'أحسن وقت إلك: ' + fmt(best) + '.'} الغلطات: ${pen / 5}.</p><div class="row"><button class="btn inv" id="dr">مرة ثانية</button></div></div>`;
-      $('#dr').onclick = () => { area.innerHTML = ''; area.appendChild(start); start.click(); };
+      const t = time(); off(); const best = P.best[R.key]; if (!best || t < best) P.best[R.key] = t; save();
+      area.innerHTML = `<div class="score"><div class="big">${fmt(t)}</div><p style="margin-top:10px;font-size:18px">${R.name}. ${!best || t < best ? 'رقم قياسي جديد.' : 'أحسن وقت إلك: ' + fmt(best) + '.'} الغلطات: ${wrong}، التلميحات: ${hints}، اللوحات المتغيرة: ${skips}.</p><div class="row"><button class="btn inv" id="dr">مرة ثانية</button><button class="btn ghost-inv" id="dm">اختار سباق</button></div></div>`;
+      $('#dr').onclick = () => race(id); $('#dm').onclick = menu;
       onFinish && onFinish(t);
     };
-    load1(); upd();
-  };
+    bPause.innerHTML = ''; paused = true; ran = 0; setPause(false); load1(); upd();
+  }
+  menu();
 }
 function viewDrill() {
   main.innerHTML = '';
-  const head = h('section', 'lhead'); head.innerHTML = `<div class="wrap"><h1>سباق الوحيدات</h1><p class="idea">عشر لوحات بدون احتمالات. لگّي أي رقم مُجبَر بكل وحدة واكتبه. الغلط يضيف 5 ثواني. ${P.best.drill ? 'أحسن وقت إلك: ' + fmt(P.best.drill) + '.' : ''}</p></div>`;
+  const head = h('section', 'lhead'); head.innerHTML = `<div class="wrap"><h1>سباق الوحيدات</h1><p class="idea">عشر لوحات بدون احتمالات. لگّي أي رقم مُجبَر بكل وحدة واكتبه. الغلط يضيف 5 ثواني.</p></div>`;
   main.appendChild(head); const w = h('section', 'wrap'); w.style.paddingBlock = '28px 56px'; main.appendChild(w); Drill(w);
 }
 

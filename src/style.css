@@ -321,3 +321,9 @@ footer{border-top:1px solid var(--line);padding-block:26px;color:var(--mute);fon
 .keys{font-size:13.5px;color:var(--mute)}
 @media(max-width:900px){.play{grid-template-columns:minmax(0,1fr)}.pside{order:2}.keys{display:none}}
 @media(max-width:420px){.ppad,.ptools{gap:4px}.ptool{font-size:11.5px;min-height:54px}.pkey{min-height:48px}}
+.racepick{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:16px}
+.racepick .btn{min-width:180px}
+.racepick p{margin:0;color:var(--mute);flex:1 1 240px}
+.drillhud .tm{display:flex;align-items:center;gap:12px}
+.bdcol .fb{margin-top:12px}
+.racerow{margin-top:12px}
