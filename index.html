@@ -1954,7 +1954,7 @@ function Exercise(host, cfg) {
     onCell: i => { sel = sel === i && s.v[i] ? null : i; refresh(); },
     onCand: (i, d) => { if (cfg.mode !== 'elim' || finished) { sel = i; refresh(); return; } sel = i; toggle(i, d); },
   });
-  const pad = Pad(bcol, { press: d => { if (sel == null || finished || s.v[sel]) return; if (cfg.mode === 'elim') toggle(sel, d); else { user.place.clear(); user.place.set(sel, d); user.marks.clear(); refresh(); } }, hint: cfg.mode === 'elim' ? 'اضغط خانة، وبعدين اشطب من احتمالاتها' + (FINE ? '، أو اضغط الاحتمال مباشرة.' : '.') : 'اضغط الخانة اللي تعرف جوابها.' });
+  const pad = Pad(bcol, { press: d => { if (sel == null || finished || s.v[sel]) return; if (cfg.mode === 'elim') toggle(sel, d); else { user.place.clear(); user.place.set(sel, d); user.marks.clear(); hush(); refresh(); } }, hint: cfg.mode === 'elim' ? 'اضغط خانة، وبعدين اشطب من احتمالاتها' + (FINE ? '، أو اضغط الاحتمال مباشرة.' : '.') : 'اضغط الخانة اللي تعرف جوابها.' });
   side.innerHTML = (cfg.count ? '<div class="count">' + cfg.count + '</div>' : '') + '<div class="q">' + cfg.q + '</div>';
   const fb = h('div', 'fb'); const btns = h('div', 'row');
   const bCheck = h('button', 'btn main', I.check + ' تحقق'), bHint = h('button', 'btn sm', I.bulb + ' تلميح'), bShow = h('button', 'btn sm', I.eye + ' الجواب');
@@ -1962,9 +1962,10 @@ function Exercise(host, cfg) {
   const cap = h('div', 'cap'); side.appendChild(cap);
   if (cfg.legend !== false && cfg.showC) side.insertAdjacentHTML('beforeend', LEG);
   let hl = {}, fx = [], tray = null, player = null; const pHost = h('div'); side.appendChild(pHost);
-  function toggle(i, d) { if (!(s.c[i] & (1 << d))) return; const k = i * 10 + d; user.marks.clear(); user.strikes.has(k) ? user.strikes.delete(k) : user.strikes.add(k); refresh(); }
+  function toggle(i, d) { if (!(s.c[i] & (1 << d))) return; const k = i * 10 + d; user.marks.clear(); hush(); user.strikes.has(k) ? user.strikes.delete(k) : user.strikes.add(k); refresh(); }
   function refresh() { if (player) return pad.show(null, null, s, user); board.set({ v: s.v, c: s.c, giv, showC: cfg.showC, hl, fx, tray, branch: new Map(), sel, user }); pad.show(finished ? null : cfg.mode, finished ? null : sel, s, user); }
   function say(cls, t) { fb.className = 'fb ' + cls; fb.innerHTML = t; }
+  function hush() { fb.className = 'fb'; fb.innerHTML = ''; } // a message is about the last checked answer, so it goes when the answer changes
   function done(ok) { if (finished) return; finished = true; bCheck.disabled = true; bHint.disabled = true; cfg.onDone && cfg.onDone(ok); }
   bCheck.onclick = () => {
     if (cfg.mode === 'place') {
