@@ -1,0 +1,4 @@
+.claude/
+src/p*.json
+src/test.json
+src/log*.txt
